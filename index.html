@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#5aa9e6">
+<meta name="theme-color" content="#7a4f2a">
 <title>Chém Hoa Quả – Vườn Trái Cây Cử Chỉ</title>
 <meta name="description" content="Game chém hoa quả điều khiển bằng ngón tay qua camera (MediaPipe) hoặc chuột/chạm.">
 <style>
@@ -21,7 +21,7 @@
   .pill.warn { background:rgba(150,20,20,.85); border-color:#ff8a80; animation:pulse .5s ease-in-out infinite alternate; }
   .pill.bump { animation:bump .18s ease-out; }
   @keyframes pulse { to { transform:scale(1.08); } } @keyframes bump { 50% { transform:scale(1.15); } }
-  #lives { font-size:20px; letter-spacing:2px; }
+  #lives { font-size:15px; letter-spacing:0; }
   .hbtn { pointer-events:auto; border:1px solid rgba(255,213,79,.45); background:rgba(20,14,8,.7); color:#fff; border-radius:12px; min-width:42px; height:40px; font-size:18px; padding:0 10px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
   #cam { position:fixed; right:10px; bottom:max(10px, env(safe-area-inset-bottom)); width:168px; height:126px; border-radius:12px; overflow:hidden; border:2px solid rgba(255,213,79,.6); background:#000; box-shadow:0 4px 14px rgba(0,0,0,.5); }
   #cam video { width:100%; height:100%; object-fit:cover; transform:scaleX(-1); opacity:.75; }
@@ -58,11 +58,12 @@
 <div id="hud" class="hidden">
   <div>
     <div class="pill">🍉 <b id="hScore">0</b></div>
-    <div class="pill" id="pLives"><span id="lives">❤️❤️❤️</span></div>
+    <div class="pill" id="pLives"><span id="lives"></span></div>
     <div class="pill hidden" id="pTime">⏱ <b id="hTime">60</b></div>
   </div>
   <div>
     <button class="hbtn" id="btnPause" title="Tạm dừng">⏸</button>
+    <button class="hbtn" id="btnMusic" title="Bật/tắt nhạc nền">🎵</button>
     <button class="hbtn" id="btnMute" title="Âm thanh">🔊</button>
     <button class="hbtn" id="btnFull" title="Toàn màn hình">⛶</button>
   </div>
@@ -332,29 +333,44 @@ const DRAW_FLESH = {
 function buildBackground() {
   bg = document.createElement('canvas'); bg.width = W * DPR; bg.height = H * DPR;
   const g = bg.getContext('2d'); g.scale(DPR, DPR); const R = mulberry(2024);
-  const sky = g.createLinearGradient(0, 0, 0, H * 0.75); sky.addColorStop(0, '#5aa9e6'); sky.addColorStop(0.6, '#a8d8f5'); sky.addColorStop(1, '#e6f4fb');
-  g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  const sun = g.createRadialGradient(W * 0.82, H * 0.12, 0, W * 0.82, H * 0.12, H * 0.45); sun.addColorStop(0, 'rgba(255,255,230,1)'); sun.addColorStop(0.08, 'rgba(255,250,210,0.9)'); sun.addColorStop(0.3, 'rgba(255,245,200,0.25)'); sun.addColorStop(1, 'rgba(255,245,200,0)');
-  g.fillStyle = sun; g.fillRect(0, 0, W, H);
-  // mây
-  for (let i = 0; i < 6; i++) { const cx = R() * W, cy = H * (0.06 + R() * 0.22), s = (40 + R() * 50) * U; g.fillStyle = 'rgba(255,255,255,0.85)'; for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(cx + (k - 2.5) * s * 0.42, cy + Math.sin(k * 1.7) * s * 0.12, s * (0.35 + R() * 0.25), 0, TAU); g.fill(); } }
-  const hill = (y0, amp, c1, c2, f) => { const hg = g.createLinearGradient(0, y0 - amp, 0, H); hg.addColorStop(0, c1); hg.addColorStop(1, c2); g.fillStyle = hg; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 8) g.lineTo(x, y0 + Math.sin(x * f + y0) * amp + Math.sin(x * f * 2.7) * amp * 0.4); g.lineTo(W, H); g.fill(); };
-  hill(H * 0.52, 26 * U, '#a5d6a7', '#81c784', 0.004); hill(H * 0.6, 20 * U, '#8bc34a', '#689f38', 0.007); hill(H * 0.7, 18 * U, '#7cb342', '#558b2f', 0.005);
-  const tree = (x, y, s, far) => {
-    g.fillStyle = far ? '#6b5a3e' : '#6d4c2f'; g.fillRect(x - s * 0.05, y - s * 0.5, s * 0.1, s * 0.5);
-    const blobs = []; for (let i = 0; i < 7; i++) blobs.push([x + (R() - 0.5) * s * 0.75, y - s * 0.6 - R() * s * 0.38, s * (0.24 + R() * 0.14)]);
-    blobs.forEach(([bx, by, br]) => { const lg = g.createRadialGradient(bx - br * 0.3, by - br * 0.4, br * 0.1, bx, by, br); lg.addColorStop(0, far ? '#9ccc78' : '#8bc34a'); lg.addColorStop(1, far ? '#5e8f45' : '#3f7a2a'); g.fillStyle = lg; g.beginPath(); g.arc(bx, by, br, 0, TAU); g.fill(); });
-    if (!far) for (let i = 0; i < 7; i++) { const fx = x + (R() - 0.5) * s * 0.7, fy = y - s * 0.5 - R() * s * 0.45, fr = s * 0.045; const fc = ['#ff9800', '#e53935', '#fdd835'][i % 3]; const fg = g.createRadialGradient(fx - fr * 0.3, fy - fr * 0.3, 0, fx, fy, fr); fg.addColorStop(0, '#fff3c0'); fg.addColorStop(0.3, fc); fg.addColorStop(1, 'rgba(0,0,0,0.3)'); g.fillStyle = fg; g.beginPath(); g.arc(fx, fy, fr, 0, TAU); g.fill(); }
-  };
-  [0.12, 0.4, 0.66, 0.9].forEach((fx, i) => { if (W < 600 && i % 2) return; tree(W * fx + (R() - 0.5) * 30 * U, H * (0.6 + R() * 0.03), 60 * U, true); });
-  tree(W * 0.06, H * 0.84, 130 * U, false); tree(W * 0.95, H * 0.83, 120 * U, false);
-  const gr = g.createLinearGradient(0, H * 0.78, 0, H); gr.addColorStop(0, '#8bc34a'); gr.addColorStop(1, '#558b2f'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 10) g.lineTo(x, H * 0.8 + Math.sin(x * 0.006) * 10 * U); g.lineTo(W, H); g.fill();
-  for (let i = 0; i < 40; i++) { const x = R() * W, y = H * (0.66 + R() * 0.32), c = ['#fff59d', '#ffffff', '#f8bbd0', '#ffcc80'][i % 4]; g.fillStyle = c; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + Math.cos(k * 1.26) * 2.2 * U, y + Math.sin(k * 1.26) * 2.2 * U, 1.6 * U, 0, TAU); g.fill(); } g.fillStyle = '#ffb300'; g.beginPath(); g.arc(x, y, 1.2 * U, 0, TAU); g.fill(); }
-  for (let i = 0; i < W * 1.2; i++) { const x = R() * W, y = H * 0.81 + R() * H * 0.19, h = (3 + R() * 7) * U; g.strokeStyle = R() < 0.5 ? 'rgba(160,210,90,0.7)' : 'rgba(60,110,30,0.6)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 3, y - h); g.stroke(); }
-  // làm dịu để trái cây nổi bật
-  g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(0, 0, W, H);
-  const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,30,0,0.18)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  // mặt thớt / bàn gỗ: các tấm ván dọc màu gỗ ấm
+  const pw = Math.max(90, Math.min(160, W / 7)) * 1, tones = ['#b07a46', '#a46f3e', '#ba8650', '#9c6838', '#b37d48', '#a87443'];
+  for (let i = 0, x = -R() * pw * 0.5; x < W; i++, x += pw) {
+    const base = tones[i % tones.length];
+    const pg = g.createLinearGradient(x, 0, x + pw, 0); pg.addColorStop(0, base); pg.addColorStop(0.5, shade(base, 12)); pg.addColorStop(1, shade(base, -10));
+    g.fillStyle = pg; g.fillRect(x, 0, pw, H);
+    g.save(); g.beginPath(); g.rect(x, 0, pw, H); g.clip();
+    // vân gỗ: các đường lượn sóng chạy dọc
+    const nLines = 16 + (R() * 8 | 0);
+    for (let k = 0; k < nLines; k++) {
+      const x0 = x + R() * pw, amp = 2 + R() * 6, fr = 0.004 + R() * 0.01, ph = R() * 10;
+      g.strokeStyle = R() < 0.65 ? `rgba(90,50,20,${0.12 + R() * 0.18})` : `rgba(255,220,170,${0.08 + R() * 0.12})`;
+      g.lineWidth = 0.6 + R() * 1.6; g.beginPath();
+      for (let y = -10; y <= H + 10; y += 8) g.lineTo(x0 + Math.sin(y * fr + ph) * amp + Math.sin(y * fr * 3.1 + ph) * amp * 0.3, y); g.stroke();
+    }
+    // mắt gỗ
+    if (R() < 0.7) { const kx = x + pw * (0.3 + R() * 0.4), ky = R() * H, kr = 6 + R() * 10;
+      for (let j = 5; j >= 0; j--) { g.strokeStyle = `rgba(80,40,15,${0.15 + (5 - j) * 0.06})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(kx, ky, kr * (1 + j * 0.45), kr * (2.2 + j * 1.2), 0, 0, TAU); g.stroke(); }
+      const kg = g.createRadialGradient(kx, ky, 0, kx, ky, kr); kg.addColorStop(0, '#4a2810'); kg.addColorStop(1, 'rgba(90,50,20,0.2)'); g.fillStyle = kg; g.beginPath(); g.ellipse(kx, ky, kr, kr * 1.6, 0, 0, TAU); g.fill(); }
+    // vết dao cứa ngang trên mặt gỗ
+    for (let k = 0; k < 5; k++) { const sx = x + R() * pw, sy = R() * H, L = (15 + R() * 50) * U, a = (R() - 0.5) * 1.2;
+      g.strokeStyle = 'rgba(60,30,10,0.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(a) * L, sy + Math.sin(a) * L); g.stroke();
+      g.strokeStyle = 'rgba(255,230,190,0.25)'; g.beginPath(); g.moveTo(sx, sy + 1); g.lineTo(sx + Math.cos(a) * L, sy + Math.sin(a) * L + 1); g.stroke(); }
+    // đầu nối ván (đoạn ngang)
+    if (R() < 0.6) { const jy = R() * H; g.fillStyle = 'rgba(50,25,8,0.55)'; g.fillRect(x, jy, pw, 2); g.fillStyle = 'rgba(255,220,170,0.2)'; g.fillRect(x, jy + 2, pw, 1); }
+    g.restore();
+    // khe giữa các tấm ván
+    g.fillStyle = 'rgba(45,22,6,0.75)'; g.fillRect(x - 1.5, 0, 3, H); g.fillStyle = 'rgba(255,215,160,0.18)'; g.fillRect(x + 1.5, 0, 1.5, H);
+    // đinh
+    [0.08, 0.92].forEach(fy => { if (R() < 0.8) { const nx = x + pw * 0.5, ny = H * fy + (R() - 0.5) * 20; const ng = g.createRadialGradient(nx - 1, ny - 1, 0, nx, ny, 4 * U); ng.addColorStop(0, '#d8d8d0'); ng.addColorStop(1, '#4b4038'); g.fillStyle = ng; g.beginPath(); g.arc(nx, ny, 3.5 * U, 0, TAU); g.fill(); } });
+  }
+  // vết nước ép cũ loang nhẹ
+  for (let i = 0; i < 7; i++) { const sx = R() * W, sy = R() * H, sr = (20 + R() * 50) * U, c = ['rgba(200,40,60,0.07)', 'rgba(255,170,0,0.07)', 'rgba(120,180,40,0.06)'][i % 3]; g.fillStyle = c; g.beginPath(); for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, rr = sr * (0.7 + R() * 0.5); g.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } g.fill(); }
+  // ánh đèn ấm từ trên + tối dần ra mép
+  const lg = g.createRadialGradient(W / 2, H * 0.35, 0, W / 2, H * 0.4, Math.max(W, H) * 0.75); lg.addColorStop(0, 'rgba(255,240,210,0.22)'); lg.addColorStop(0.55, 'rgba(255,240,210,0)'); lg.addColorStop(1, 'rgba(30,12,0,0.35)');
+  g.fillStyle = lg; g.fillRect(0, 0, W, H);
 }
+function shade(hex, p) { const n = parseInt(hex.slice(1), 16), f = v => clamp(v + p, 0, 255) | 0; return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
 
 /* ------------------------------ Âm thanh ------------------------------ */
 let AC = null, muted = false, noiseBuf = null, master = null, sfxBus = null, musicBus = null, revSend = null;
@@ -449,7 +465,8 @@ function startMusic() { if (!opts.music || muted || mus.on || !audio()) return; 
 function stopMusic() { clearInterval(mus.timer); mus.on = false; }
 
 /* ------------------------------ Trạng thái game ------------------------------ */
-let app = 'menu', mode = 'mouse', gameMode = 'classic', score = 0, lives = 3, timeLeft = 60, best = {}, gameT = 0;
+const MAXL = 9;
+let app = 'menu', mode = 'mouse', gameMode = 'classic', score = 0, lives = 9, timeLeft = 60, best = {}, gameT = 0;
 let fruits = [], halves = [], particles = [], stains = [], floats = [], bees = [];
 let spawnT = 1, frenzy = 0, shake = 0, flash = 0, slowmo = 0, stats = {}, bestCombo = 0, sliced = 0, missed = 0, factsSeen = {};
 const opts = { music: true };
@@ -787,7 +804,7 @@ function showMenu() {
   app = 'menu'; $('hud').classList.add('hidden');
   showCard(`<h1>CHÉM HOA QUẢ</h1><p class="sub">Vườn trái cây Việt Nam · chém bằng ngón tay qua camera</p>
     <div class="modes">
-      <div class="mode ${gameMode === 'classic' ? 'sel' : ''}" data-mode="classic"><b>❤️ Cổ điển</b><span>3 mạng · để rơi trái cây hoặc chém trúng tổ ong là mất mạng<br>Kỷ lục: ${bestOf('classic')}</span></div>
+      <div class="mode ${gameMode === 'classic' ? 'sel' : ''}" data-mode="classic"><b>❤️ Cổ điển</b><span>9 mạng · để rơi trái cây hoặc chém trúng tổ ong là mất mạng<br>Kỷ lục: ${bestOf('classic')}</span></div>
       <div class="mode ${gameMode === 'timed' ? 'sel' : ''}" data-mode="timed"><b>⏱ 60 giây</b><span>Chém càng nhiều càng tốt · tổ ong trừ 10 điểm<br>Kỷ lục: ${bestOf('timed')}</span></div>
     </div>
     <div class="row"><button class="btn" data-act="camera">📷 Chơi bằng ngón tay</button><button class="btn alt" data-act="mouse">🖱 Chơi bằng chuột / chạm</button></div>
@@ -797,7 +814,7 @@ function showMenu() {
     <li>🥥 <b>Dừa</b> phải chém 2 lần. ⚠️ Tránh <b>tổ ong vò vẽ</b>!</li></ul>`);
   card.querySelectorAll('.mode').forEach(el => el.onclick = () => { gameMode = el.dataset.mode; sfx.click(); showMenu(); });
   card.querySelectorAll('[data-act]').forEach(el => el.onclick = () => doAction(el.dataset.act));
-  $('optMusic').onchange = e => { opts.music = e.target.checked; saveOpts(); if (opts.music) startMusic(); else stopMusic(); };
+  $('optMusic').onchange = e => setMusic(e.target.checked);
 }
 function saveOpts() { try { localStorage.setItem('chq_opts', JSON.stringify(opts)); } catch (e) {} }
 async function doAction(act) {
@@ -826,7 +843,7 @@ function showCameraMenu() {
 }
 function startGame() {
   menuItems = []; fruits = []; halves = []; particles = []; floats = []; bees = []; stains = [];
-  score = 0; lives = 3; timeLeft = 60; gameT = 0; spawnT = 1; frenzy = 0; stats = {}; bestCombo = 0; sliced = 0; missed = 0; update.lastS = -1;
+  score = 0; lives = MAXL; timeLeft = 60; gameT = 0; spawnT = 1; frenzy = 0; stats = {}; bestCombo = 0; sliced = 0; missed = 0; update.lastS = -1;
   app = 'play'; hideCard(); $('hud').classList.remove('hidden');
   $('pLives').classList.toggle('hidden', gameMode !== 'classic'); $('pTime').classList.toggle('hidden', gameMode !== 'timed');
   startMusic();
@@ -849,6 +866,8 @@ function gameOver() {
 $('btnPause').onclick = () => {
   if (app === 'play') { app = 'pause'; showCard(`<h2>⏸ Tạm dừng</h2><div class="row"><button class="btn" id="bRes">▶ Chơi tiếp</button><button class="btn ghost" data-act="menu">☰ Menu</button>${HOME ? `<a class="btn ghost" href="${HOME}">🏠 Trang chủ</a>` : ''}</div>`); $('bRes').onclick = () => { app = 'play'; hideCard(); }; card.querySelectorAll('[data-act]').forEach(el => el.onclick = () => doAction(el.dataset.act)); }
 };
+function setMusic(on, init) { opts.music = on; saveOpts(); const b = $('btnMusic'); b.style.opacity = on ? 1 : 0.45; b.style.textDecoration = on ? '' : 'line-through'; b.title = on ? 'Tắt nhạc nền' : 'Bật nhạc nền'; const cb = document.getElementById('optMusic'); if (cb) cb.checked = on; if (init) return; if (on) startMusic(); else stopMusic(); }
+$('btnMusic').onclick = () => setMusic(!opts.music); setMusic(opts.music, true);
 $('btnMute').onclick = () => { muted = !muted; $('btnMute').textContent = muted ? '🔇' : '🔊'; if (master) master.gain.value = muted ? 0 : 0.9; if (muted) stopMusic(); else startMusic(); };
 $('btnFull').onclick = () => { const d = document; if (!d.fullscreenElement) (d.documentElement.requestFullscreen || d.documentElement.webkitRequestFullscreen || (() => {})).call(d.documentElement); else d.exitFullscreen(); };
 document.addEventListener('keydown', e => { if (e.key === 'p' || e.key === 'Escape') $('btnPause').click(); });
@@ -862,7 +881,7 @@ function frame(ts) {
   render(ts / 1000);
   if (app === 'play' || app === 'over' || app === 'pause') {
     $('hScore').textContent = score; $('hTime').textContent = Math.ceil(timeLeft);
-    $('lives').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 3 - lives));
+    $('lives').textContent = W < 560 ? '❤️ ' + Math.max(0, lives) + '/' + MAXL : '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, MAXL - lives));
     $('pTime').classList.toggle('warn', timeLeft <= 10);
   }
 }
