@@ -12,7 +12,7 @@
   html, body { margin:0; height:100%; overflow:hidden; background:#10180d; color:#fff;
     font-family:"Segoe UI", system-ui, -apple-system, Roboto, sans-serif; overscroll-behavior:none;
     -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
-  #game { position:fixed; inset:0; display:block; touch-action:none; cursor:crosshair; }
+  #game { position:fixed; inset:0; display:block; touch-action:none; cursor:none; }
   .hidden { display:none !important; }
   #hud { position:fixed; left:0; right:0; top:0; padding:max(8px, env(safe-area-inset-top)) 10px 8px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; pointer-events:none; }
   #hud > div { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
@@ -488,7 +488,7 @@ function segCircle(ax, ay, bx, by, cx, cy, r) {
 }
 function bladeMove(id, x, y, color) {
   const b = blades[id] || (blades[id] = { pts: [], color, combo: [], comboT: 0, sw: 0 });
-  b.color = color; const now = performance.now() / 1000;
+  b.color = color; swordTrack(id, x, y); const now = performance.now() / 1000;
   const last = b.pts[b.pts.length - 1];
   b.pts.push({ x, y, t: now });
   if (!last) return;
@@ -625,8 +625,8 @@ function render(t) {
     }
   }
   c.restore();
-  // con trỏ ngón tay (chế độ camera)
-  if (mode === 'camera') for (const id in hands) { const h = hands[id]; if (!h.seen) continue; c.strokeStyle = h.color; c.lineWidth = 3 * U; c.beginPath(); c.arc(h.x, h.y, 10 * U, 0, TAU); c.stroke(); c.fillStyle = 'rgba(255,255,255,0.8)'; c.beginPath(); c.arc(h.x, h.y, 3 * U, 0, TAU); c.fill(); }
+  // thanh kiếm theo ngón tay / chuột
+  drawSwords(Math.min(0.05, t - (render.lastT || t))); render.lastT = t;
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const f of floats) { const k = f.life / f.max; c.save(); c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; c.translate(f.x, f.y); const sc = k < 0.12 ? 0.6 + k / 0.12 * 0.4 : 1; c.scale(sc, sc); c.font = `900 ${Math.round(f.size * U)}px "Segoe UI", system-ui, sans-serif`; c.lineWidth = 4 * U; c.strokeStyle = 'rgba(20,10,0,0.85)'; c.strokeText(f.text, 0, 0); c.fillStyle = f.color; c.fillText(f.text, 0, 0); c.restore(); }
   if (flash > 0) { c.fillStyle = `rgba(255,250,230,${flash * 0.6})`; c.fillRect(0, 0, W, H); }
@@ -638,6 +638,63 @@ function drawBee(x, y, s, t) {
   c.fillStyle = '#fbc02d'; c.beginPath(); c.ellipse(0, 0, 5 * s, 3.4 * s, 0, 0, TAU); c.fill();
   c.fillStyle = '#212121'; c.fillRect(-1.6 * s, -3.2 * s, 1.4 * s, 6.4 * s); c.fillRect(1.4 * s, -3 * s, 1.4 * s, 6 * s); c.beginPath(); c.arc(-5 * s, 0, 2 * s, 0, TAU); c.fill();
   c.restore();
+}
+
+/* ------------------------------ Thanh kiếm theo tay ------------------------------ */
+const swords = {};
+function swordTrack(id, x, y) {
+  const now = performance.now() / 1000;
+  const s = swords[id] || (swords[id] = { x, y, px: x, py: y, t: now, ang: 0.9, target: 0.9, sp: 0, lastFast: 0 });
+  const dt = Math.max(0.001, now - s.t), vx = (x - s.px) / dt, vy = (y - s.py) / dt, sp = Math.hypot(vx, vy) / U;
+  s.sp = lerp(s.sp, sp, 0.35);
+  if (sp > 220 && Math.hypot(x - s.px, y - s.py) > 2) { s.target = Math.atan2(vy, vx) + Math.PI; s.lastFast = now; } // chuôi kiếm đuổi theo sau mũi
+  s.px = x; s.py = y; s.x = x; s.y = y; s.t = now; s.seen = now;
+}
+function drawSwords(dt) {
+  const now = performance.now() / 1000;
+  for (const id in swords) {
+    const s = swords[id];
+    const visible = id.startsWith('h') ? (hands[id] && hands[id].seen) : (id === 'hover' ? mode === 'mouse' && now - s.seen < 3 && !Object.keys(blades).some(k => k[0] === 'p') : !!blades[id]);
+    if (!visible || (app !== 'play' && app !== 'menu' && app !== 'over')) continue;
+    if (now - s.lastFast > 0.35) s.target = 0.9; // đứng yên: kiếm dựng chéo tự nhiên
+    let da = ((s.target - s.ang + Math.PI * 3) % TAU) - Math.PI;
+    s.ang += da * Math.min(1, dt * (now - s.lastFast < 0.35 ? 16 : 6));
+    s.sp *= Math.pow(0.02, dt);
+    drawSword(s.x, s.y, s.ang, clamp(s.sp / 1500, 0, 1), id.startsWith('h') ? hands[id].color : '#cfe8ff');
+  }
+}
+function drawSword(x, y, ang, fast, glowCol) {
+  const c = ctx, L = 128 * U, Wb = 7.5 * U;
+  c.save(); c.translate(x, y); c.rotate(ang);
+  // bóng đổ mờ
+  c.save(); c.translate(6 * U, 8 * U); c.globalAlpha = 0.18; c.fillStyle = '#000';
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(L * 0.12, -Wb); c.lineTo(L, -Wb * 0.9); c.lineTo(L + 44 * U, -3 * U); c.lineTo(L + 44 * U, 3 * U); c.lineTo(L, Wb * 0.9); c.lineTo(L * 0.12, Wb); c.closePath(); c.fill(); c.restore();
+  // hào quang khi vung nhanh
+  if (fast > 0.15) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = fast * 0.7; c.shadowColor = glowCol; c.shadowBlur = 22 * U; c.strokeStyle = glowCol; c.lineWidth = 4 * U; c.beginPath(); c.moveTo(0, 0); c.lineTo(L, 0); c.stroke(); c.restore(); }
+  // lưỡi kiếm thép: hai mặt vát, sống giữa
+  const top = c.createLinearGradient(0, -Wb, 0, 0); top.addColorStop(0, '#f4f8fb'); top.addColorStop(1, '#a9b6c2');
+  c.fillStyle = top; c.beginPath(); c.moveTo(0, 0); c.lineTo(L * 0.14, -Wb); c.lineTo(L, -Wb * 0.85); c.lineTo(L, 0); c.closePath(); c.fill();
+  const bot = c.createLinearGradient(0, 0, 0, Wb); bot.addColorStop(0, '#7d8a96'); bot.addColorStop(1, '#c9d3dc');
+  c.fillStyle = bot; c.beginPath(); c.moveTo(0, 0); c.lineTo(L * 0.14, Wb); c.lineTo(L, Wb * 0.85); c.lineTo(L, 0); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(60,70,80,0.7)'; c.lineWidth = 1 * U; c.beginPath(); c.moveTo(0, 0); c.lineTo(L * 0.14, -Wb); c.lineTo(L, -Wb * 0.85); c.moveTo(0, 0); c.lineTo(L * 0.14, Wb); c.lineTo(L, Wb * 0.85); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 1.2 * U; c.beginPath(); c.moveTo(L * 0.16, -Wb * 0.82); c.lineTo(L * 0.98, -Wb * 0.7); c.stroke(); // ánh sáng mép lưỡi
+  // vệt sáng chạy dọc lưỡi
+  const sh = (performance.now() / 700) % 1.6 - 0.3; if (sh > 0 && sh < 1) { c.save(); c.globalCompositeOperation = 'screen'; const sg = c.createLinearGradient(L * (sh - 0.08), 0, L * (sh + 0.08), 0); sg.addColorStop(0, 'rgba(255,255,255,0)'); sg.addColorStop(0.5, 'rgba(255,255,255,0.7)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = sg; c.beginPath(); c.moveTo(0, 0); c.lineTo(L * 0.14, -Wb); c.lineTo(L, -Wb * 0.85); c.lineTo(L, Wb * 0.85); c.lineTo(L * 0.14, Wb); c.closePath(); c.fill(); c.restore(); }
+  // đốc kiếm (chắn tay) bằng đồng
+  const gx = L, gg = c.createLinearGradient(0, -22 * U, 0, 22 * U); gg.addColorStop(0, '#ffe08a'); gg.addColorStop(0.5, '#c8902a'); gg.addColorStop(1, '#7a5310');
+  c.fillStyle = gg; c.beginPath(); c.moveTo(gx - 3 * U, -6 * U); c.quadraticCurveTo(gx - 8 * U, -20 * U, gx - 2 * U, -24 * U); c.lineTo(gx + 5 * U, -22 * U); c.quadraticCurveTo(gx + 3 * U, -10 * U, gx + 6 * U, -5 * U); c.lineTo(gx + 6 * U, 5 * U); c.quadraticCurveTo(gx + 3 * U, 10 * U, gx + 5 * U, 22 * U); c.lineTo(gx - 2 * U, 24 * U); c.quadraticCurveTo(gx - 8 * U, 20 * U, gx - 3 * U, 6 * U); c.closePath(); c.fill();
+  c.strokeStyle = '#5a3c08'; c.lineWidth = 1 * U; c.stroke();
+  // chuôi quấn da
+  const hx = gx + 6 * U, hl = 34 * U;
+  const hg = c.createLinearGradient(0, -4.5 * U, 0, 4.5 * U); hg.addColorStop(0, '#8d5a3a'); hg.addColorStop(0.5, '#4e2c17'); hg.addColorStop(1, '#2a160a');
+  c.fillStyle = hg; c.fillRect(hx, -4.5 * U, hl, 9 * U);
+  c.strokeStyle = 'rgba(200,150,100,0.55)'; c.lineWidth = 1.4 * U; for (let i = 0; i < 7; i++) { const xx = hx + 3 * U + i * 4.6 * U; c.beginPath(); c.moveTo(xx, -4.5 * U); c.lineTo(xx + 3.5 * U, 4.5 * U); c.stroke(); }
+  // núm chuôi
+  const pg = c.createRadialGradient(hx + hl + 4 * U, -2 * U, 0.5 * U, hx + hl + 5 * U, 0, 7 * U); pg.addColorStop(0, '#fff2b8'); pg.addColorStop(0.5, '#d29a2e'); pg.addColorStop(1, '#6e4a0c');
+  c.fillStyle = pg; c.beginPath(); c.arc(hx + hl + 5 * U, 0, 6.5 * U, 0, TAU); c.fill();
+  c.restore();
+  // điểm sáng ở mũi kiếm (điểm chém)
+  c.save(); c.globalCompositeOperation = 'lighter'; const tg = c.createRadialGradient(x, y, 0, x, y, 10 * U); tg.addColorStop(0, 'rgba(255,255,255,0.9)'); tg.addColorStop(1, 'rgba(200,230,255,0)'); c.fillStyle = tg; c.beginPath(); c.arc(x, y, 10 * U, 0, TAU); c.fill(); c.restore();
 }
 
 /* ------------------------------ Menu chém trái cây để chọn ------------------------------ */
@@ -706,9 +763,9 @@ function camLoop() {
 }
 
 /* ------------------------------ Chuột / chạm ------------------------------ */
-canvas.addEventListener('pointerdown', e => { audio(); startMusic(); const id = 'p' + e.pointerId; blades[id] = { pts: [{ x: e.clientX, y: e.clientY, t: performance.now() / 1000 }], color: '#e1f5fe', combo: [], comboT: 0, sw: 0 }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointerdown', e => { audio(); startMusic(); const id = 'p' + e.pointerId; blades[id] = { pts: [{ x: e.clientX, y: e.clientY, t: performance.now() / 1000 }], color: '#e1f5fe', combo: [], comboT: 0, sw: 0 }; swordTrack(id, e.clientX, e.clientY); canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', e => { const id = 'p' + e.pointerId; if (blades[id] || e.pointerType === 'mouse' && e.buttons) bladeMove(id, e.clientX, e.clientY, '#e1f5fe'); else if (e.pointerType === 'mouse' && mode === 'mouse') bladeMove('hover', e.clientX, e.clientY, '#e1f5fe'); });
-canvas.addEventListener('pointerup', e => { const b = blades['p' + e.pointerId]; if (b && b.combo.length) settleCombo(b); delete blades['p' + e.pointerId]; });
+canvas.addEventListener('pointerup', e => { const b = blades['p' + e.pointerId]; if (b && b.combo.length) settleCombo(b); delete blades['p' + e.pointerId]; delete swords['p' + e.pointerId]; });
 
 /* ------------------------------ Màn hình ------------------------------ */
 const screenEl = $('screen'), card = $('card');
