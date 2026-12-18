@@ -62,6 +62,12 @@
   .opt { font-size:14px; color:#dfe9cf; margin:4px 8px; display:inline-flex; gap:6px; align-items:center; }
   .err { color:#ffab91; }
   @media (max-width:560px) { .pill { font-size:14px; padding:5px 9px; } #cam { width:120px; height:90px; } .modes { grid-template-columns:1fr; } .lbwrap { grid-template-columns:1fr; } }
+/*TIDY-BEGIN*/
+@media (max-width:560px) { #card { padding:14px 12px; border-radius:16px; } #card h1 { font-size:clamp(24px, 7.4vw, 34px); line-height:1.1; } .btn { padding:11px 14px; font-size:15.5px; margin:4px 3px; } }
+@media (max-width:560px) { .modes { grid-template-columns:repeat(3, 1fr) !important; gap:6px; margin:8px 0; } .mode { padding:8px 4px; } .mode b { font-size:14px; } .mode span { font-size:11px; display:block; line-height:1.25; max-height:2.6em; overflow:hidden; } .row .btn.ghost { padding:8px 10px; font-size:13.5px; } }
+details.howd { margin-top:10px; text-align:center; } details.howd .how { text-align:left; } details.howd > summary { cursor:pointer; list-style:none; display:inline-flex; gap:6px; align-items:center; font-weight:800; font-size:14px; padding:6px 12px; border-radius:999px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.22); color:#fff; } details.howd > summary::-webkit-details-marker { display:none; }
+@media (max-width:560px) { .modes .mode span { font-size:11px; line-height:1.25; } }
+/*TIDY-END*/
 </style>
 </head>
 <body>
@@ -1552,5 +1558,6 @@ window.__chq = { get s() { return { app, score, lives, fruits: fruits.length, fr
  wrap('gameOver', () => FX.celebrate('confetti', 4)); wrap('startGame', () => FX.handOnce('chq', [{ from: () => [innerWidth * 0.25, innerHeight * 0.55], to: () => [innerWidth * 0.75, innerHeight * 0.4], kind: 'drag', text: '🔪 Vuốt thật nhanh qua trái cây để chém – nhớ tránh bom!' }]));
 })();
 /*FX-END*/</script>
+<script>/*TIDYJS*/(function () { const card = document.getElementById('card'); if (!card) return; const tidy = () => { card.querySelectorAll('.how').forEach(u => { if (u.closest('details')) return; const d = document.createElement('details'); d.className = 'howd'; d.open = innerWidth >= 720 && innerHeight >= 820; d.innerHTML = '<summary>❓ Cách chơi</summary>'; u.replaceWith(d); d.appendChild(u); }); }; new MutationObserver(tidy).observe(card, { childList: true }); tidy(); })();</script>
 </body>
 </html>
